@@ -30,5 +30,12 @@ assert.ok(read('lib/velux-klf200/nodes.js').match(/sendCommand\(data\)\s*\n\s*\.
 assert.ok(read('velux-connection.js').includes("source: 'velux-connection'"), 'FIX 3 (catchbare Fehler) vorhanden')
 assert.ok(read('lib/velux-klf200-api/lib/tools.js').includes('unknown valueType'), 'FIX 6 (strikte Positionswerte) vorhanden')
 assert.ok(!read('velux-nodes.js').includes('veluxDatasource.nodeSendValue(node.getID()'), 'FIX 6: kein ungeprueftes Senden im Velux-Nodes-Node')
+assert.ok(read('velux-nodes.js').includes("Tools.checkIndex(id, 'product index')"), 'FIX 7 (Index-Pruefung Velux Nodes) vorhanden')
+assert.ok(read('velux-scenes.js').includes("Tools.checkIndex(id, 'scene index')"), 'FIX 7 (Index-Pruefung Velux Scenes) vorhanden')
+assert.strictEqual((read('velux-scenes.js').match(/veluxDatasource\.runScene\(/g) || []).length, 1, 'FIX 7: Szenen starten nur ueber die gepruefte node.runScene')
+assert.ok(!/[^A-Za-z_.]tools\./.test(read('lib/velux-klf200-api/lib/klf.js')), 'FIX 8 (tools -> Tools) vorhanden')
+assert.ok(read('velux-connection.js').includes('if (!node.velux) {'), 'FIX 9 (done() ohne Verbindung) vorhanden')
+assert.ok(read('velux-connection.js').includes('var closed = false'), 'FIX 9 (geschlossener Node bleibt geschlossen) vorhanden')
+assert.ok(!/[^A-Za-z_.]getActuator\(|\bbud\.|\[pgcJob/.test(read('lib/velux-klf200-api/lib/klf.js')), 'FIX 10 (Decoder-Tippfehler) vorhanden')
 
 console.log('load.test.js: ALLE CHECKS OK')

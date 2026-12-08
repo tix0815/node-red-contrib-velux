@@ -1,3 +1,37 @@
+# 1.0.4 (2026-12-08)
+
+* **fix 7 — invalid indices are rejected** instead of being sent as `0`. A mistyped
+  index in the topic (`velux:write:id:abc`, `velux:execute:id:abc`), an empty index in
+  the node settings or an unknown scene name (`velux:execute:name:…`, e.g. after the
+  scene was renamed in the KLF-200) used to reach the gateway as index 0 — **product 0
+  moved, or scene 0 ran**. Now the `Velux Nodes` / `Velux Scenes` node raises an error
+  — catchable with a Catch node, the original message attached — and nothing is sent.
+  An index must be a whole number from 0 to 255 (`id:3abc` is no longer read as 3);
+  `-1` still addresses all products.
+* **fix 8 — `GW_SET_CONTACT_INPUT_LINK_REQ` can be sent**: a mistyped identifier
+  (`tools` instead of `Tools`) threw a `ReferenceError` on every call.
+* **fix 9 — clean shutdown of the connection node**:
+  * without an established connection the close handler never called `done()`, so
+    every deploy or stop waited 15 s (`Close timed out`);
+  * a connection attempt still running at close lived on. If it failed, the *closed*
+    node restarted its 5 s reconnect loop forever — and each attempt tears down the
+    connection of the node that replaced it, because the transport is shared. If it
+    succeeded, the closed node kept the KLF-200's only connection slot. A closed node
+    now stays closed and releases a late connection immediately;
+  * `done()` was called twice when ending the connection failed.
+* **fix 10 — six incoming messages are decoded instead of silently dropped**:
+  `GW_GET_GROUP_INFORMATION_NTF`, `GW_GET_ALL_GROUPS_INFORMATION_NTF`,
+  `GW_GROUP_INFORMATION_CHANGED_NTF`, `GW_NEW_GROUP_CFM`,
+  `GW_CS_ACTIVATE_CONFIGURATION_MODE_CFM` and `GW_CS_PGC_JOB_NTF`. Their decoders
+  threw a `ReferenceError` on every frame (mistyped identifiers) and the receive path
+  swallowed it: a notification never reached a `Velux Api` node, a request waiting
+  for one of the confirmations ended in `timeout …_CFM`. The byte layouts follow the
+  API description and match an independent implementation; they were **not** tested
+  against a gateway.
+* known, deliberately left open: the encoder for `GW_SET_NODE_NAME_REQ` (rename a
+  product) has the same kind of typo and still throws. Fixing it would enable a write
+  to the gateway that has never run, so it waits for a test on real hardware.
+
 # 1.0.3 (2026-12-08)
 
 * **fix 6 — invalid position values are rejected** instead of being sent as `0`.

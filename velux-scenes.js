@@ -2,6 +2,7 @@ module.exports = function (RED) {
   'use strict'
   var util = require('util')
   var debug = require('debug')('node-red-contrib-velux:velux-scenes')
+  var Tools = require('./lib/velux-klf200-api/lib/tools')
 
   function veluxScenes(config) {
     RED.nodes.createNode(this, config)
@@ -23,6 +24,22 @@ module.exports = function (RED) {
 
       node.getVelocity = function(){
         return node.veluxDatasource.getVelocityTagByName(config.velocity)
+      }
+
+      // FORK (tix0815): Szenen-Index VOR dem Start pruefen. Ein Tippfehler
+      // (`velux:execute:id:abc`), ein leerer Node-Index oder ein unbekannter Szenenname
+      // (null) wurde still zu 0 - es lief Szene 0. Jetzt: Fehler an diesem Node (mit msg,
+      // also per catch-Node fangbar) und es wird nichts gesendet.
+      node.runScene = function(id, velocity, msg){
+        try {
+          id = Tools.checkIndex(id, 'scene index')
+        } catch (err) {
+          node.error('Velux Scenes: ' + err.message + ' - nothing sent', msg)
+          return
+        }
+        node.veluxDatasource.runScene(node,id,velocity)
+        .then((data)=>{node.publish(data)})
+        .catch((err)=>{node.error(util.format('Velux %s', err))})
       }
       
       var timer = null
@@ -66,9 +83,7 @@ module.exports = function (RED) {
         if (typeof msg.topic === 'string' && msg.topic !== '') {
           debug('input:','msg.topic === string')
           if (node.hasTopic && msg.topic == (config.topic||'')){
-            node.veluxDatasource.runScene(node,node.getID(),node.getVelocity())
-            .then((data)=>{node.publish(data)})
-            .catch((err)=>{node.error(util.format('Velux %s', err))})
+            node.runScene(node.getID(),node.getVelocity(),msg)
             return
           }
           var topicvals = msg.topic.split(":")
@@ -81,12 +96,17 @@ module.exports = function (RED) {
                   i++
                   var text = (topicvals[i]||'')
                   debug('input:','id',text)
-                  id = parseInt(text)
+                  id = text.trim()                 // geprueft in node.runScene
                 } else if ((topicvals[i]||'').trim()=='name') {
                   i++
                   var text = (topicvals[i]||'')
                   debug('input:','name',text)
                   id = node.veluxDatasource.getSceneByName(text)
+                  if (id == null) {                // unbekannt (null) / nicht verbunden (undefined)
+                    node.error('Velux Scenes: scene ' + util.inspect(text) +
+                      ' not found (unknown name, or gateway not connected) - nothing sent', msg)
+                    return
+                  }
                 } else if ((topicvals[i]||'').trim()=='velocityid') {
                   i++
                   var text = (topicvals[i]||'')
@@ -99,17 +119,13 @@ module.exports = function (RED) {
                   velocity = node.veluxDatasource.getVelocityTagByName(text)
                 } 
               }
-              node.veluxDatasource.runScene(node,id,velocity)
-              .then((data)=>{node.publish(data)})
-              .catch((err)=>{node.error(util.format('Velux %s', err))})
+              node.runScene(id,velocity,msg)
             }
             return
           }
           if (msg.topic) return
         } else {
-          node.veluxDatasource.runScene(node,node.getID(),node.getVelocity())
-          .then((data)=>{node.publish(data)})
-          .catch((err)=>{node.error(util.format('Velux %s', err))})
+          node.runScene(node.getID(),node.getVelocity(),msg)
           return
         }
       })

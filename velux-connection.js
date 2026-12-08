@@ -12,9 +12,17 @@ module.exports = function (RED) {
     node.houseStatusMonitorEnable = (config.monitor == "MONITOR")
     debug('config:',config)
     
+    // FORK (tix0815): Nach dem close darf diese Instanz nichts mehr tun. Upstream liess
+    // einen beim close noch laufenden Verbindungsversuch weiterlaufen: schlug er fehl,
+    // startete der geschlossene Node seinen 5-s-Reconnect-Loop neu (fuer immer, und
+    // jeder Versuch reisst die Verbindung der Nachfolger-Instanz ab, weil der Transport
+    // modul-global ist); gelang er, hielt der tote Node den einzigen Slot des KLF-200.
+    var closed = false
+
     function restart() {
       debug('restart:')
       clearTimeout(node.restartTimer)
+      if (closed) return
       node.restartTimer = setTimeout(()=>{
         connect()
       },5000)
@@ -36,6 +44,11 @@ module.exports = function (RED) {
     
     function connected(v) {
       debug('connected:')
+      if (closed) {
+        // Versuch wurde vom close ueberholt: nicht uebernehmen, Slot sofort freigeben.
+        v.end().catch(()=>{})
+        return
+      }
       cleanup()
       node.velux = v
       node.velux.event.on('error',(err)=>{
@@ -56,11 +69,13 @@ module.exports = function (RED) {
     function connect() {
       debug('connect:')
       clearTimeout(node.restartTimer)
+      if (closed) return
       klf.getVelux(config.host,config.password,{
         "houseStatusMonitorEnable" : node.houseStatusMonitorEnable
       })
       .then(connected)
       .catch((err)=>{
+        if (closed) return
         node.error(util.format('Velux %s', err))
         restart()
       })
@@ -69,18 +84,25 @@ module.exports = function (RED) {
     /* node RIP */
     node.on('close', function (done) {
       debug('close:')
+      closed = true
       clearTimeout(node.restartTimer)
-      if (node.velux) {
-        node.velux.end().catch((err)=>{
-          node.error(util.format('Velux %s', err))
-          cleanup()
-          done()
-        }).then(()=>{
-          clearTimeout(node.restartTimer)
-          cleanup()
-          done()
-        })
+      if (!node.velux) {
+        // FORK (tix0815): Upstream rief done() ohne bestehende Verbindung nie auf ->
+        // Node-RED wartete bei jedem Deploy/Stop 15 s ("Close timed out").
+        done()
+        return
       }
+      // FORK (tix0815): .catch().then() statt zweier done()-Zweige - Upstream rief
+      // done() doppelt auf, wenn end() fehlschlug.
+      node.velux.end()
+      .catch((err)=>{
+        node.error(util.format('Velux %s', err))
+      })
+      .then(()=>{
+        clearTimeout(node.restartTimer)
+        cleanup()
+        done()
+      })
     })
 
     /* velux api */

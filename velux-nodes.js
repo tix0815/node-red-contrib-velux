@@ -22,13 +22,18 @@ module.exports = function (RED) {
         return node.veluxDatasource.nodeGetName(node.getID)
       }
 
-      // FORK (tix0815): Wert VOR dem Senden pruefen. Upstream schickte fuer einen
-      // unbekannten valueType (Tippfehler `valuetype:current`) oder einen
+      // FORK (tix0815): Index und Wert VOR dem Senden pruefen. Upstream schickte fuer
+      // einen unbekannten valueType (Tippfehler `valuetype:current`) oder einen
       // nicht-numerischen Payload still "0 %" ans Gateway - das Produkt fuhr ganz auf.
-      // Jetzt: Fehler an diesem Node (mit msg, also per catch-Node fangbar) und es wird
-      // nichts gesendet. Dieselbe Pruefung greift zusaetzlich im Encoder (calcPosition).
+      // Und ein ungueltiger Index (`velux:write:id:abc`, leerer Node-Index) wurde still
+      // zu 0 - es fuhr Produkt 0. Jetzt: Fehler an diesem Node (mit msg, also per
+      // catch-Node fangbar) und es wird nichts gesendet. Die Wert-Pruefung greift
+      // zusaetzlich im Encoder (calcPosition).
       node.sendValue = function(id, value, msg){
         try {
+          if (id != -1) {                       // -1 = alle Produkte
+            id = Tools.checkIndex(id, 'product index')
+          }
           Tools.calcPosition(value)
         } catch (err) {
           node.error('Velux Nodes: ' + err.message + ' - nothing sent', msg)
@@ -121,7 +126,7 @@ module.exports = function (RED) {
                   val = {rawValue: parseFloat(msg.payload)}
                 } else if ((topicvals[i]||'').trim()=='id') {
                   i++
-                  id = parseInt(topicvals[i]||'')
+                  id = (topicvals[i]||'').trim()   // geprueft in node.sendValue
                 } else if ((topicvals[i]||'').trim()=='name') {
                   i++
                   name = (topicvals[i]||'')
@@ -130,7 +135,7 @@ module.exports = function (RED) {
               debug('input:','name',name)
               if (name) {
                 id = node.veluxDatasource.getIdByName(name)
-                if (id === null) return
+                if (id == null) return           // unbekannt (null) / nicht verbunden (undefined)
               }
               debug('input:','name',name)
               node.sendValue(id,val,msg)
