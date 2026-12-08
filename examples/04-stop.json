@@ -1,0 +1,103 @@
+[
+    {
+        "id": "velux_ex4_comment",
+        "type": "comment",
+        "name": "Stop a moving product (roller shutter, blind, awning ...)",
+        "info": "A stop is an ordinary write with the value type `CURRENT`:\n\n- `msg.topic = \"velux:write:valuetype:CURRENT\"` stops the product. The payload\n  is ignored for this value type.\n\n`CURRENT` tells the gateway \"target = the position you are at right now\" (main\nparameter `0xD200` in the KLF-200 API), so the product halts wherever it is.\nThe message goes into the same Velux Nodes node that moves the product, so a stop\nbutton is just one more inject node or dashboard button wired to it.\n\n**Good to know**\n- `CURRENT` is case-sensitive and must be upper case. An unknown value type or a\n  non-numeric position is rejected: the node raises an error (catchable with a\n  Catch node) and nothing is sent to the gateway.\n- One node can stop a different product:\n  `velux:write:id:<index>:valuetype:CURRENT` or\n  `velux:write:name:<product name>:valuetype:CURRENT`.\n- Equivalent raw form: `msg.topic = \"velux:write:rawvalue\"` with\n  `msg.payload = 53760` (= `0xD200`).\n",
+        "x": 300,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "velux_ex4_open",
+        "type": "inject",
+        "name": "Open (0%)",
+        "props": [
+            { "p": "payload" },
+            { "p": "topic", "vt": "str" }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "velux:write",
+        "payload": "0",
+        "payloadType": "num",
+        "x": 180,
+        "y": 140,
+        "wires": [["velux_ex4_product"]]
+    },
+    {
+        "id": "velux_ex4_close",
+        "type": "inject",
+        "name": "Close (100%)",
+        "props": [
+            { "p": "payload" },
+            { "p": "topic", "vt": "str" }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "velux:write",
+        "payload": "100",
+        "payloadType": "num",
+        "x": 180,
+        "y": 200,
+        "wires": [["velux_ex4_product"]]
+    },
+    {
+        "id": "velux_ex4_stop",
+        "type": "inject",
+        "name": "Stop",
+        "props": [
+            { "p": "payload" },
+            { "p": "topic", "vt": "str" }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "velux:write:valuetype:CURRENT",
+        "payload": "",
+        "payloadType": "str",
+        "x": 180,
+        "y": 260,
+        "wires": [["velux_ex4_product"]]
+    },
+    {
+        "id": "velux_ex4_product",
+        "type": "Velux Nodes",
+        "name": "Awning",
+        "datasource": "velux_ex4_connection",
+        "index": "0",
+        "nodevalue": "CURRENTPOSITION",
+        "topic": "",
+        "x": 440,
+        "y": 200,
+        "wires": [["velux_ex4_debug"]]
+    },
+    {
+        "id": "velux_ex4_debug",
+        "type": "debug",
+        "name": "position",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 660,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "velux_ex4_connection",
+        "type": "velux-connection",
+        "host": "",
+        "password": "",
+        "monitor": "MONITOR"
+    }
+]

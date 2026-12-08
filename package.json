@@ -1,6 +1,6 @@
 {
   "name": "node-red-contrib-velux-klf200",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Node-RED nodes for the Velux KLF-200 io-homecontrol gateway. Maintained fork of PLCHome/node-red-contrib-velux with vendored velux-klf200 + velux-klf200-api, TLS fingerprint pinning (survives the 2026-07-12 factory cert expiry) and crash fixes.",
   "license": "MIT",
   "dependencies": {
@@ -44,7 +44,7 @@
     }
   ],
   "scripts": {
-    "test": "node test/load.test.js && node test/tls-pin.test.js && node test/leak.test.js"
+    "test": "node test/load.test.js && node test/position.test.js && node test/tls-pin.test.js && node test/leak.test.js"
   },
   "bundleDependencies": [
     "debug",

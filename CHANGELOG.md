@@ -1,3 +1,18 @@
+# 1.0.3 (2026-12-08)
+
+* **fix 6 — invalid position values are rejected** instead of being sent as `0`.
+  An unknown value type (e.g. the typo `velux:write:valuetype:current` instead of
+  `CURRENT`) or a non-numeric position (`velux:write` with payload `"stop"`, an empty
+  string, a boolean) used to reach the gateway as "move to 0 %", so the product drove
+  fully open. Now the `Velux Nodes` node raises an error — catchable with a Catch
+  node, the original message attached — and **nothing is sent**. The same check sits
+  in the frame encoder, so raw `Velux Api` requests are rejected the same way.
+  Valid values behave exactly as before; value types stay case-sensitive.
+* **new example flow "Stop"** (`examples/04-stop.json`): stop a moving roller shutter
+  or awning with `velux:write:valuetype:CURRENT` (#1)
+* docs: the offline-install instructions no longer hard-code a release file name
+  (the old link pointed at the 1.0.1 tarball and broke with every later release)
+
 # 1.0.2 (2026-07-18)
 
 Flow-library scorecard fixes — no runtime/behaviour change.

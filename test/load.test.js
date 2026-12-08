@@ -28,5 +28,7 @@ assert.ok(read('lib/velux-klf200-api/lib/net.js').includes('pinnedFingerprint'),
 assert.ok(!read('lib/velux-klf200-api/lib/net.js').includes('opt.rejectUnauthorized = true'), 'Chain-Validation entfernt')
 assert.ok(read('lib/velux-klf200/nodes.js').match(/sendCommand\(data\)\s*\n\s*\.catch/), 'FIX 2 (sendValue catch) vorhanden')
 assert.ok(read('velux-connection.js').includes("source: 'velux-connection'"), 'FIX 3 (catchbare Fehler) vorhanden')
+assert.ok(read('lib/velux-klf200-api/lib/tools.js').includes('unknown valueType'), 'FIX 6 (strikte Positionswerte) vorhanden')
+assert.ok(!read('velux-nodes.js').includes('veluxDatasource.nodeSendValue(node.getID()'), 'FIX 6: kein ungeprueftes Senden im Velux-Nodes-Node')
 
 console.log('load.test.js: ALLE CHECKS OK')

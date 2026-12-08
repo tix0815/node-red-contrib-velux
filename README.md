@@ -37,6 +37,7 @@ migrating.
 | 3 | **Catchable connection errors** — `velux-connection.js` | Connection errors used single-argument `node.error()` (log only, invisible to flows). Now two-argument — a `catch` node (and thus a dashboard toast / notification) can react to a lost gateway. |
 | 4 | **Listener-leak fix** — `lib/velux-klf200/klf.js` | Every reconnect attempt registered ~14 listeners on the module-global event emitter and never removed them. During a gateway outage the built-in 5 s reconnect loop grew them without bound (memory + CPU per incoming frame). `getVelux` now clears stale listeners on each attempt. |
 | 5 | **No password in debug log** — `lib/velux-klf200-api/lib/net.js` | Upstream logged the KLF-200 password in clear text when `DEBUG=velux-klf200-api:*` was set (which its own README recommends). Redacted. |
+| 6 | **Invalid position values are rejected** — `lib/velux-klf200-api/lib/tools.js`, `velux-nodes.js` | An unknown value type (e.g. the typo `velux:write:valuetype:current` instead of `CURRENT`) or a non-numeric position was silently encoded as `0` — the product drove **fully open** instead of stopping. Now the `Velux Nodes` node raises a catchable error and nothing is sent. |
 
 ## Install
 
@@ -48,9 +49,11 @@ npm install node-red-contrib-velux-klf200   # in your Node-RED user directory
 ```
 
 Offline / from the release tarball (bundles its dependencies, no registry access needed):
+download the `.tgz` from the
+[latest release](https://github.com/tix0815/node-red-contrib-velux/releases/latest), then
 
 ```bash
-npm install https://github.com/tix0815/node-red-contrib-velux/releases/latest/download/node-red-contrib-velux-klf200-1.0.1.tgz
+npm install ./node-red-contrib-velux-klf200-<version>.tgz   # in your Node-RED user directory
 ```
 
 ### Migrating from the original `node-red-contrib-velux`
@@ -89,6 +92,7 @@ Ready-made flows ship with the package. In the Node-RED editor use
 | Blind position | Move a product with `velux:write`, read it back with `velux:load` |
 | Scene | Run a KLF-200 scene with `velux:execute`, incl. the `SILENT` velocity |
 | API and events | A raw API request, plus live position-change notifications (`529`) that also catch movements made with io-homecontrol hand-held remotes |
+| Stop | Stop a moving roller shutter / awning where it is, with `velux:write:valuetype:CURRENT` |
 
 Each example ships with an empty connection config — enter your gateway's IP and
 password once after importing.

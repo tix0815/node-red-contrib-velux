@@ -2,6 +2,7 @@ module.exports = function (RED) {
   'use strict'
   //var util = require('util')
   var debug = require('debug')('node-red-contrib-velux:velux-nodes')
+  var Tools = require('./lib/velux-klf200-api/lib/tools')
 
   function veluxNodes(config) {
     RED.nodes.createNode(this, config)
@@ -19,6 +20,21 @@ module.exports = function (RED) {
 
       node.getName = function(){
         return node.veluxDatasource.nodeGetName(node.getID)
+      }
+
+      // FORK (tix0815): Wert VOR dem Senden pruefen. Upstream schickte fuer einen
+      // unbekannten valueType (Tippfehler `valuetype:current`) oder einen
+      // nicht-numerischen Payload still "0 %" ans Gateway - das Produkt fuhr ganz auf.
+      // Jetzt: Fehler an diesem Node (mit msg, also per catch-Node fangbar) und es wird
+      // nichts gesendet. Dieselbe Pruefung greift zusaetzlich im Encoder (calcPosition).
+      node.sendValue = function(id, value, msg){
+        try {
+          Tools.calcPosition(value)
+        } catch (err) {
+          node.error('Velux Nodes: ' + err.message + ' - nothing sent', msg)
+          return
+        }
+        node.veluxDatasource.nodeSendValue(id, value)
       }
 
       node.publish = function(data){
@@ -64,7 +80,7 @@ module.exports = function (RED) {
         
         if (typeof msg.topic === 'string' && msg.topic !== '') {
           if (node.hasTopic && msg.topic == (config.topic||'')){
-            node.veluxDatasource.nodeSendValue(node.getID(),msg.payload)
+            node.sendValue(node.getID(),msg.payload,msg)
             return
           }
           var topicvals = msg.topic.split(":")
@@ -117,14 +133,14 @@ module.exports = function (RED) {
                 if (id === null) return
               }
               debug('input:','name',name)
-              node.veluxDatasource.nodeSendValue(id,val)
+              node.sendValue(id,val,msg)
             }
             return
           }
           if (msg.topic) return
         } 
         if (!isNaN(parseFloat(msg.payload))) {
-          node.veluxDatasource.nodeSendValue(node.getID(),parseFloat(msg.payload))
+          node.sendValue(node.getID(),parseFloat(msg.payload),msg)
           return
         }
       })
